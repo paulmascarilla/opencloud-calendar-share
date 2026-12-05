@@ -12,6 +12,7 @@ import { useGettext } from 'vue3-gettext'
 import translations from '../l10n/translations.json'
 import CalendarView from './views/CalendarView.vue'
 import CalendarSharing from './views/CalendarSharing.vue'
+import TasksView from './views/TasksView.vue'
 import RespondView from './views/RespondView.vue'
 import InvitationsBell from './components/InvitationsBell.vue'
 import { startInvitationsFeed } from './invitationsFeed'
@@ -48,6 +49,13 @@ export default defineWebApplication({
         meta: { authContext: 'user', title: $gettext('Invitation'), patchCleanPath: true }
       },
       {
+        // Task lists (VTODO collections), with their own entry in the app menu
+        name: `${applicationId}-tasks`,
+        path: '/tasks',
+        component: TasksView,
+        meta: { authContext: 'user', title: $gettext('Tasks'), patchCleanPath: true }
+      },
+      {
         name: `${applicationId}-sharing`,
         path: '/sharing',
         component: CalendarSharing,
@@ -80,6 +88,15 @@ export default defineWebApplication({
           icon: appIcon,
           color: appIconColor,
           path: urlJoin(applicationId)
+        },
+        {
+          id: `app.${applicationId}.tasksMenuItem`,
+          type: 'appMenuItem',
+          label: () => $gettext('Tasks'),
+          // OpenCloud's own icon, <base>icons/task-fill.svg
+          icon: 'task',
+          color: appIconColor,
+          path: urlJoin(applicationId, 'tasks')
         }
       ]
     })
