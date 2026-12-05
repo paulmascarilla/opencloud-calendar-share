@@ -1,5 +1,5 @@
 <template>
-  <nav class="ext:flex ext:flex-col ext:gap-3" :aria-label="$gettext('Calendars')">
+  <nav class="ext:flex ext:flex-col ext:gap-3" :aria-label="texts.nav">
     <section v-for="group in groups" :key="group.title">
       <h2
         class="ext:text-xs ext:font-semibold ext:uppercase ext:tracking-wide ext:text-role-on-surface-variant ext:mt-0 ext:mb-2"
@@ -43,8 +43,8 @@
             appearance="raw"
             size="small"
             class="row-action"
-            :aria-label="$gettext('Remove %{name} from my calendars', { name: cal.name })"
-            :title="$gettext('Remove %{name} from my calendars', { name: cal.name })"
+            :aria-label="texts.leave(cal.name)"
+            :title="texts.leave(cal.name)"
             @click="emit('leave', cal)"
           >
             <oc-icon name="close" size="small" />
@@ -108,7 +108,7 @@
 
     <oc-button appearance="outline" size="small" @click="emit('create')">
       <oc-icon name="add" size="small" />
-      {{ $gettext('New calendar') }}
+      {{ texts.create }}
     </oc-button>
     <oc-button
       v-if="peopleEnabled"
@@ -121,7 +121,12 @@
       <oc-icon name="user-add" size="small" />
       {{ $gettext('Add a person') }}
     </oc-button>
-    <oc-button type="router-link" :to="{ name: 'calendar-sharing' }" appearance="outline" size="small">
+    <oc-button
+      type="router-link"
+      :to="{ name: 'calendar-sharing', query: sharingQuery }"
+      appearance="outline"
+      size="small"
+    >
       <oc-icon name="share" size="small" />
       {{ $gettext('Manage sharing') }}
     </oc-button>
@@ -133,7 +138,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { CalendarSource } from '../composables/useCaldav'
+import { CalendarSource, Component } from '../composables/useCaldav'
 import SourceLink from './SourceLink.vue'
 import { useUserDirectory } from '../composables/useUserDirectory'
 import type { WatchedPerson } from '../availability'
@@ -149,8 +154,12 @@ const props = withDefaults(
     /** The server offers free/busy */
     peopleEnabled?: boolean
     maxPeople?: number
+    /** Calendars (VEVENT) or task lists (VTODO) */
+    component?: Component
+    /** Query of the "Manage sharing" link (where to go back to) */
+    sharingQuery?: Record<string, string>
   }>(),
-  { people: () => [], meId: '', peopleEnabled: false, maxPeople: 10 }
+  { people: () => [], meId: '', peopleEnabled: false, maxPeople: 10, component: 'VEVENT', sharingQuery: () => ({}) }
 )
 const emit = defineEmits<{
   (e: 'toggle', href: string): void
@@ -163,10 +172,28 @@ const emit = defineEmits<{
 const { $gettext } = useGettext()
 const { displayName } = useUserDirectory()
 
+const texts = computed(() =>
+  props.component === 'VTODO'
+    ? {
+        nav: $gettext('Task lists'),
+        mine: $gettext('My task lists'),
+        none: $gettext('No task list yet.'),
+        create: $gettext('New task list'),
+        leave: (name: string) => $gettext('Remove %{name} from my task lists', { name })
+      }
+    : {
+        nav: $gettext('Calendars'),
+        mine: $gettext('My calendars'),
+        none: $gettext('No calendar yet.'),
+        create: $gettext('New calendar'),
+        leave: (name: string) => $gettext('Remove %{name} from my calendars', { name })
+      }
+)
+
 const groups = computed(() => [
   {
-    title: $gettext('My calendars'),
-    empty: $gettext('No calendar yet.'),
+    title: texts.value.mine,
+    empty: texts.value.none,
     items: props.calendars.filter((c) => !props.owners[c.href])
   },
   {

@@ -9,6 +9,8 @@ Calendars for [OpenCloud](https://opencloud.eu), on top of [Radicale](https://ra
   auto-refresh, invitations bell in OpenCloud's top bar, calendar creation, sharing management
 - **Availability**: see when guests and colleagues are busy (times only, never the events), find the next time
   everyone is free
+- **Task lists** in OpenCloud Web: shared like calendars (a shopping list for the household), due dates, priorities,
+  in sync with CalDAV task apps
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Demo: plan an event with a guest, accept an invitation from the bell, answer from a CalDAV app's link, share a calendar, create a calendar">
@@ -55,7 +57,7 @@ docker compose up -d
 | [Installation](docs/installation.md) | Docker Compose, Helm values, wiring OpenCloud, service account, private packages, security, upgrade / uninstall |
 | [Calendar sharing](docs/calendar-sharing.md) | how sharing works, REST API |
 | [Event invitations](docs/invitations.md) | guests, answers, CalDAV clients, REST API, internals |
-| [Calendar app](docs/web-app.md) | the OpenCloud Web extension: views, invitations bell, auto-refresh |
+| [Calendar app](docs/web-app.md) | the OpenCloud Web extension: views, task lists, invitations bell, auto-refresh |
 | [Development](docs/development.md) | local builds, kind, tests, release process |
 
 ## License

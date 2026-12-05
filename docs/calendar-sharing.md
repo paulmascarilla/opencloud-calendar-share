@@ -8,6 +8,9 @@ discovers it automatically, and Radicale enforces the permissions. The calshare 
 - **auto-accept** (`calshare.autoAccept`): the share appears right away for the recipient
 - a display name such as `Calendar (alice)`, so it does not clash with the recipient's own calendar
 
+Task lists are calendar collections too (holding `VTODO`s instead of `VEVENT`s): they are shared the same way, with
+the same API.
+
 In the web app, sharing is managed on the **Manage sharing** page (`/calendar/sharing`). When the owner renames or recolors a
 calendar, the recipients' copies follow, unless they were given another name when it was shared. Deleting a calendar
 removes its shares first; the invitations agent then removes the guests' copies of the invitations it held.

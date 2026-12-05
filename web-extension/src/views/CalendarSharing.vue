@@ -5,9 +5,9 @@
     >
       <h1 class="ext:m-0 ext:text-xl ext:font-semibold ext:flex ext:items-center ext:min-w-0">
         <router-link
-          :to="{ name: 'calendar-main' }"
+          :to="{ name: fromTasks ? 'calendar-tasks' : 'calendar-main' }"
           class="ext:no-underline ext:opacity-60 ext:hover:opacity-100"
-          >{{ $gettext('Calendar') }}</router-link
+          >{{ fromTasks ? $gettext('Tasks') : $gettext('Calendar') }}</router-link
         >
         <span class="ext:mx-2 ext:opacity-40">/</span>
         {{ $gettext('Calendar sharing') }}
@@ -37,7 +37,7 @@
             <p class="ext:mt-0 ext:mb-4 ext:text-sm ext:text-role-on-surface-variant">
               {{
                 $gettext(
-                  'People you share a calendar with see it automatically in their calendar apps.'
+                  'People you share a calendar or a task list with see it automatically in their calendar and task apps.'
                 )
               }}
             </p>
@@ -63,10 +63,10 @@
           <section>
             <h2 class="ext:text-lg ext:font-semibold ext:mb-1">{{ $gettext('Shared with me') }}</h2>
             <p class="ext:mt-0 ext:mb-4 ext:text-sm ext:text-role-on-surface-variant">
-              {{ $gettext('Calendars other people share with you.') }}
+              {{ $gettext('Calendars and task lists other people share with you.') }}
             </p>
             <p v-if="!incoming.length" class="ext:text-role-on-surface-variant">
-              {{ $gettext('Nobody has shared a calendar with you yet.') }}
+              {{ $gettext('Nobody has shared a calendar or a task list with you yet.') }}
             </p>
             <ul class="ext:list-none ext:m-0 ext:p-0 ext:flex ext:flex-col ext:gap-2">
               <incoming-share
@@ -110,7 +110,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, unref } from 'vue'
-import { useConfigStore, useMessages, useUserStore } from '@opencloud-eu/web-pkg'
+import { useConfigStore, useMessages, useRoute, useUserStore } from '@opencloud-eu/web-pkg'
 import { urlJoin } from '@opencloud-eu/web-client'
 import { useGettext } from 'vue3-gettext'
 import { apiErrorMessage, Calendar, Share, useCalshare } from '../composables/useCalshare'
@@ -122,6 +122,9 @@ const { showMessage } = useMessages()
 const userStore = useUserStore()
 const configStore = useConfigStore()
 const calshare = useCalshare()
+const route = useRoute()
+// Opened from the Tasks page: the breadcrumb leads back there.
+const fromTasks = computed(() => unref(route).query.from === 'tasks')
 
 const calendars = ref<Calendar[]>([])
 const outgoing = ref<Share[]>([])

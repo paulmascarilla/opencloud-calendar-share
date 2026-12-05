@@ -1,6 +1,7 @@
 # Calendar app (OpenCloud Web extension)
 
-`web-extension/` is an OpenCloud Web app: **Calendar** in the app menu, at `/calendar`. It follows OpenCloud's
+`web-extension/` is an OpenCloud Web app: **Calendar** in the app menu, at `/calendar`, and **Tasks**, at
+`/calendar/tasks`. It follows OpenCloud's
 language and light / dark theme. It uses the design system's components and color roles (`--oc-role-*`), and the
 styling is in `src/calendar.css`.
 
@@ -46,6 +47,29 @@ styling is in `src/calendar.css`.
 - **Auto refresh:** every 15 s while the tab is visible, and as soon as it comes back, one PROPFIND reads each
   calendar's `getctag`. Only calendars whose ctag changed are re-fetched. Events are cached per calendar and
   range, so search and tabs filter without network. The toolbar shows the last sync and backs off after failures.
+
+## Tasks (`/calendar/tasks`)
+
+Task lists are CalDAV collections of tasks (`VTODO`), like the *Tasks* list OpenCloud creates for every user
+(`def-tasks`). The same lists show in task apps: Thunderbird, Tasks.org or jtx Board (with DAVx⁵), Apple Reminders…
+
+- **Layout:** title, search and *New task*; filter tabs (*Open / Completed / All*); then one card per list, with the
+  number of open tasks.
+- **Sidebar:** shows or hides each list (own and shared, remembered per browser), creates lists (*New task list*:
+  name + color), and the gear renames, recolors or deletes one, as for calendars. Your default task list cannot be
+  deleted. The × next to a list shared with you removes it from your lists.
+- **Tasks:** the round checkbox completes a task (`STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`) or opens
+  it again. Clicking a task opens the editor: title, list, due date (with an optional time), priority (*high* is
+  written as `PRIORITY:1`, *medium* 5, *low* 9) and notes. Overdue tasks show their due date in red.
+- **Order:** open tasks by due date (without one last), then priority, then the oldest first; completed tasks after
+  them, the latest first.
+- **Clear completed:** deletes a list's completed tasks, after a confirmation, e.g. once the shopping is done.
+- **Repeating tasks** (set in a task app) show a repeat mark. Completing one in the web app completes the whole task.
+- **Sharing:** a task list is shared like a calendar, from *Manage sharing*. People it is shared with with write
+  access complete and edit its tasks; read-only lists open in a read-only dialog.
+- **Concurrent edits:** an edit or a checkbox writes only what changed, on top of the latest stored version, so what
+  other apps wrote (alarms, categories, subtasks…) is kept. Deletes use `If-Match`. Lists refresh every 15 s, as
+  calendars do.
 
 ## Availability
 
