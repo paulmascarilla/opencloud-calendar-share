@@ -1,4 +1,4 @@
-// Task lists in a real (headless) browser: add, edit, a shared list where the recipient completes a task,
+// Task lists in a real (headless) browser: add, reorder, edit, a shared list where the recipient completes a task,
 // the owner sees it, clears completed tasks; the default task list cannot be deleted.
 // Needs alice and bob (Test-<user>-12345); creates its own task list through the API.
 // usage: [BROWSER=firefox] OC=https://localhost:9200 node test/ui-tasks.mjs <screenshot dir>
@@ -73,8 +73,19 @@ await shot(alice, 'tasks-1-added')
 check('New task stores the tasks', JSON.stringify(await stored('alice')) === JSON.stringify(['Bread', 'Milk']))
 check('both show in the Groceries card', /Milk[\s\S]*Bread|Bread[\s\S]*Milk/.test(await card(alice, 'Groceries').innerText()))
 
+// alice puts Bread first in her own order, with the keyboard
+await alice.getByRole('radio', { name: 'My order' }).click()
+await alice.getByRole('button', { name: 'Move Bread' }).focus()
+await alice.keyboard.press('ArrowUp')
+await alice.waitForTimeout(1500)
+check('Bread moved before Milk', /Bread[\s\S]*Milk/.test(await card(alice, 'Groceries').innerText()))
+const sorted = await api('alice', 'REPORT', href,
+  '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"/></C:comp-filter></C:filter></C:calendar-query>',
+  { Depth: '1', 'Content-Type': 'application/xml' })
+check('the order is stored as X-APPLE-SORT-ORDER', sorted.text.includes('X-APPLE-SORT-ORDER'))
+
 // alice gives Bread a due date and a high priority
-await card(alice, 'Groceries').getByRole('button', { name: 'Bread' }).click()
+await card(alice, 'Groceries').getByRole('button', { name: 'Bread', exact: true }).click()
 await alice.waitForSelector('#task-title')
 await alice.locator('input[type=date]').fill('2026-10-22')
 await alice.getByRole('radio', { name: 'High' }).click()

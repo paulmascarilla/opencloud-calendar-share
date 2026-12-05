@@ -1,5 +1,21 @@
 <template>
-  <li class="task-row ext:flex ext:items-start ext:gap-3 ext:px-4 ext:py-2.5" :class="{ done: todo.done }">
+  <li
+    class="task-row ext:flex ext:items-start ext:gap-3 ext:px-4 ext:py-2.5"
+    :class="{ done: todo.done, dragging }"
+    :data-href="todo.href"
+  >
+    <button
+      v-if="movable"
+      type="button"
+      class="handle"
+      :aria-label="$gettext('Move %{title}', { title })"
+      :title="$gettext('Drag to move, or use the arrow keys')"
+      @pointerdown="emit('dragStart', $event)"
+      @keydown.up.prevent="emit('moveBy', -1)"
+      @keydown.down.prevent="emit('moveBy', 1)"
+    >
+      <oc-icon name="draggable" size="small" />
+    </button>
     <input
       type="checkbox"
       class="check"
@@ -35,8 +51,22 @@ import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { dueDate, isOverdue, TodoItem } from '../todo'
 
-const props = defineProps<{ todo: TodoItem; color: string; writable: boolean; busy?: boolean }>()
-const emit = defineEmits<{ (e: 'toggle', done: boolean): void; (e: 'open'): void }>()
+const props = defineProps<{
+  todo: TodoItem
+  color: string
+  writable: boolean
+  busy?: boolean
+  /** Shows the handle that moves the task in its list */
+  movable?: boolean
+  /** Being dragged */
+  dragging?: boolean
+}>()
+const emit = defineEmits<{
+  (e: 'toggle', done: boolean): void
+  (e: 'open'): void
+  (e: 'dragStart', event: PointerEvent): void
+  (e: 'moveBy', delta: number): void
+}>()
 
 const { $gettext, current } = useGettext()
 
@@ -73,6 +103,30 @@ const dueText = computed(() => {
 <style scoped>
 .task-row + .task-row {
   border-top: 1px solid var(--oc-role-outline-variant);
+}
+.task-row.dragging {
+  position: relative;
+  z-index: 1;
+  background: var(--oc-role-surface-container-high);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+.handle {
+  flex-shrink: 0;
+  margin: 0 -0.5rem 0 -0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--oc-role-on-surface-variant);
+  cursor: grab;
+  /* the pointer drags the task instead of scrolling the page */
+  touch-action: none;
+}
+.dragging .handle {
+  cursor: grabbing;
+}
+.handle:focus-visible {
+  outline: 2px solid var(--oc-role-primary);
+  outline-offset: 2px;
 }
 .check {
   appearance: none;

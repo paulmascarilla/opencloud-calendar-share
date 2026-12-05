@@ -382,6 +382,11 @@
     "Yesterday": "Hier",
     "You have no task list yet. Create one in the sidebar.": "Vous n'avez pas encore de liste de tâches. Créez-en une dans la barre latérale.",
     "Your default task list cannot be deleted": "Votre liste de tâches par défaut ne peut pas être supprimée",
-    "“%{name}” removed from your task lists": "« %{name} » retirée de vos listes de tâches"
+    "“%{name}” removed from your task lists": "« %{name} » retirée de vos listes de tâches",
+    "Sort": "Trier",
+    "My order": "Mon ordre",
+    "Move %{title}": "Déplacer « %{title} »",
+    "Drag to move, or use the arrow keys": "Faites glisser pour déplacer, ou utilisez les flèches du clavier",
+    "Could not move the task": "Impossible de déplacer la tâche"
   }
 }

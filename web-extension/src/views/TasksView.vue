@@ -46,7 +46,13 @@
             {{ $gettext('New task') }}
           </oc-button>
         </div>
-        <filter-tabs v-model="filter" class="ext:self-start" :tabs="tabs" :label="$gettext('Show')" />
+        <div class="ext:flex ext:flex-wrap ext:items-center ext:gap-x-6 ext:gap-y-2">
+          <filter-tabs v-model="filter" :tabs="tabs" :label="$gettext('Show')" />
+          <div class="ext:inline-flex ext:items-center ext:gap-2">
+            <span class="ext:text-sm" aria-hidden="true">{{ $gettext('Sort') }}</span>
+            <filter-tabs v-model="sortMode" :tabs="sortTabs" :label="$gettext('Sort')" />
+          </div>
+        </div>
       </div>
 
       <oc-notification-message
@@ -107,8 +113,12 @@
             :color="group.list.color"
             :writable="group.list.writable"
             :busy="pending.has(todo.href)"
+            :movable="canMove(group.list, todo)"
+            :dragging="drag?.href === todo.href"
             @toggle="(done) => setDone(todo, done)"
             @open="openTodo(todo)"
+            @drag-start="(event) => startDrag(group.list, todo, event)"
+            @move-by="(delta) => moveBy(group.list, todo, delta)"
           />
         </ul>
       </section>
@@ -153,14 +163,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMessages } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
 import { CalendarSource, ConflictError, TodoDraft, TodoItem, useCaldav } from '../composables/useCaldav'
 import { apiErrorMessage, Share, useCalshare } from '../composables/useCalshare'
 import { useUserDirectory } from '../composables/useUserDirectory'
 import { useAutoRefresh } from '../composables/useAutoRefresh'
-import { compareTodos, dueDate } from '../todo'
+import { compareTodos, dueDate, reorder, SortMode } from '../todo'
 import CalendarList from '../components/CalendarList.vue'
 import CalendarCreateModal from '../components/CalendarCreateModal.vue'
 import CalendarSettingsModal from '../components/CalendarSettingsModal.vue'
@@ -172,6 +182,7 @@ type Filter = 'open' | 'completed' | 'all'
 
 const HIDDEN_KEY = 'calendar.hiddenTaskLists'
 const LAST_LIST_KEY = 'calendar.lastTaskList'
+const SORT_KEY = 'calendar.taskSort'
 const REFRESH_MS = 15_000
 
 const { $gettext, $ngettext } = useGettext()
@@ -188,6 +199,7 @@ const hidden = ref<string[]>(readStorage(HIDDEN_KEY, []))
 const todos = ref<Record<string, TodoItem[]>>({})
 const ctags = new Map<string, string>()
 const filter = ref<Filter>('open')
+const sortMode = ref<SortMode>(readStorage(SORT_KEY, 'due'))
 const search = ref('')
 const loaded = ref(false)
 const loadError = ref('')
@@ -200,12 +212,18 @@ const saving = ref(false)
 /** Tasks being written: their checkbox waits */
 const pending = ref(new Set<string>())
 const editor = ref<{ key: number; todo: TodoItem | null; initial: TodoDraft; readOnly: boolean } | null>(null)
+/** A task being dragged, and the order of its list's open tasks (hrefs) as shown while dragging */
+const drag = ref<{ listHref: string; href: string; order: string[] } | null>(null)
 
 const writableLists = computed(() => lists.value.filter((l) => l.writable))
 const tabs = computed(() => [
   { value: 'open' as Filter, label: $gettext('Open') },
   { value: 'completed' as Filter, label: $gettext('Completed') },
   { value: 'all' as Filter, label: $gettext('All') }
+])
+const sortTabs = computed(() => [
+  { value: 'manual' as SortMode, label: $gettext('My order') },
+  { value: 'due' as SortMode, label: $gettext('Due date') }
 ])
 
 const groups = computed(() => {
@@ -217,7 +235,9 @@ const groups = computed(() => {
       const items = all
         .filter((t) => (filter.value === 'open' ? !t.done : filter.value === 'completed' ? t.done : true))
         .filter((t) => !q || normalize(`${t.title} ${t.notes}`).includes(q))
-        .sort(compareTodos)
+        .sort((a, b) => compareTodos(a, b, sortMode.value))
+      const dragged = drag.value?.listHref === list.href ? drag.value.order : null
+      if (dragged) items.sort((a, b) => rank(dragged, a) - rank(dragged, b))
       return { list, items, open: all.filter((t) => !t.done).length, completed: all.filter((t) => t.done) }
     })
     // While searching, lists without a match are left out.
@@ -294,7 +314,7 @@ async function checkForChanges() {
 
 const { refreshNow } = useAutoRefresh(checkForChanges, {
   intervalMs: REFRESH_MS,
-  paused: () => pending.value.size > 0 || saving.value || clearing.value
+  paused: () => pending.value.size > 0 || saving.value || clearing.value || !!drag.value
 })
 
 /** After our own change to a list: re-read it, and its ctag with it. */
@@ -476,6 +496,93 @@ function reportError(error: unknown, title: string, listHref: string) {
   reload(listHref).catch(() => {})
 }
 
+// --- order ------------------------------------------------------------------------------
+
+/** Position in the dragged order; completed tasks stay after the open ones. */
+function rank(order: string[], todo: TodoItem) {
+  const i = order.indexOf(todo.href)
+  return i < 0 ? order.length : i
+}
+
+/** Open tasks of a writable list move in the user's own order, while the whole list is shown. */
+function canMove(list: CalendarSource, todo: TodoItem) {
+  return sortMode.value === 'manual' && list.writable && !todo.done && !search.value && filter.value !== 'completed'
+}
+
+function openTodos(list: CalendarSource) {
+  return (todos.value[list.href] ?? []).filter((t) => !t.done).sort((a, b) => compareTodos(a, b, 'manual'))
+}
+
+let dragRows: HTMLElement[] = []
+
+function startDrag(list: CalendarSource, todo: TodoItem, event: PointerEvent) {
+  if (drag.value || event.button !== 0) return
+  event.preventDefault()
+  const handle = event.currentTarget as HTMLElement
+  const ul = handle.closest('ul')
+  if (!ul) return
+  dragRows = [...ul.querySelectorAll<HTMLElement>(':scope > li')]
+  drag.value = { listHref: list.href, href: todo.href, order: openTodos(list).map((t) => t.href) }
+  const before = [...drag.value.order]
+  const move = (e: PointerEvent) => {
+    if (!drag.value) return
+    // The new place: after every other open task whose middle is above the pointer.
+    const others = dragRows.filter((row) => row.dataset.href !== todo.href && before.includes(row.dataset.href!))
+    const index = others.filter((row) => {
+      const box = row.getBoundingClientRect()
+      return box.top + box.height / 2 < e.clientY
+    }).length
+    const order = before.filter((h) => h !== todo.href)
+    order.splice(index, 0, todo.href)
+    drag.value = { ...drag.value, order }
+  }
+  const end = () => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', end)
+    window.removeEventListener('pointercancel', end)
+    const order = drag.value?.order ?? before
+    drag.value = null
+    if (order.join() !== before.join()) saveOrder(list, order, todo.href)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', end)
+  window.addEventListener('pointercancel', end)
+}
+
+/** Keyboard: the arrow keys move the task one place up or down. */
+async function moveBy(list: CalendarSource, todo: TodoItem, delta: number) {
+  const order = openTodos(list).map((t) => t.href)
+  const from = order.indexOf(todo.href)
+  const to = from + delta
+  if (from < 0 || to < 0 || to >= order.length) return
+  order.splice(from, 1)
+  order.splice(to, 0, todo.href)
+  await saveOrder(list, order, todo.href)
+  await nextTick()
+  document.querySelector<HTMLElement>(`li[data-href="${CSS.escape(todo.href)}"] .handle`)?.focus()
+}
+
+/** Stores the order the user chose: shown right away, then written (usually to the moved task alone). */
+async function saveOrder(list: CalendarSource, order: string[], movedHref: string) {
+  const open = openTodos(list)
+  const ordered = order.map((href) => open.find((t) => t.href === href)).filter((t): t is TodoItem => !!t)
+  const writes = reorder(ordered, ordered.findIndex((t) => t.href === movedHref))
+  if (!writes.length) return
+  const places = new Map(writes.map((w) => [w.todo.href, w.sortOrder]))
+  todos.value = {
+    ...todos.value,
+    [list.href]: (todos.value[list.href] ?? []).map((t) => (places.has(t.href) ? { ...t, sortOrder: places.get(t.href)! } : t))
+  }
+  pending.value = new Set([...pending.value, ...places.keys()])
+  const results = await Promise.allSettled(writes.map((w) => caldav.setTodoSortOrder(w.todo, w.sortOrder)))
+  const next = new Set(pending.value)
+  places.forEach((_, href) => next.delete(href))
+  pending.value = next
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+  if (failed) reportError(failed.reason, $gettext('Could not move the task'), list.href)
+  else await reload(list.href).catch(() => {})
+}
+
 // --- search ----------------------------------------------------------------------------
 
 function normalize(text: string) {
@@ -489,6 +596,8 @@ function onSearch(query: string) {
     search.value = query
   }, 200)
 }
+
+watch(sortMode, (mode) => writeStorage(SORT_KEY, mode))
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
