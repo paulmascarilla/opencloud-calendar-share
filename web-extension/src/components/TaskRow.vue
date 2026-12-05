@@ -43,6 +43,17 @@
         <oc-icon v-if="todo.notes" name="sticky-note" size="xsmall" :title="$gettext('Has notes')" />
       </span>
     </button>
+    <button
+      v-if="writable"
+      type="button"
+      class="delete"
+      :disabled="busy"
+      :aria-label="$gettext('Delete %{title}', { title })"
+      :title="$gettext('Delete task')"
+      @click="emit('delete')"
+    >
+      <oc-icon name="delete-bin" size="small" />
+    </button>
   </li>
 </template>
 
@@ -64,6 +75,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'toggle', done: boolean): void
   (e: 'open'): void
+  (e: 'delete'): void
   (e: 'dragStart', event: PointerEvent): void
   (e: 'moveBy', delta: number): void
 }>()
@@ -147,8 +159,26 @@ const dueText = computed(() => {
   cursor: default;
   opacity: 0.5;
 }
+.delete {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--oc-role-on-surface-variant);
+  cursor: pointer;
+}
+.delete:hover {
+  color: var(--oc-role-error);
+}
+.delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .check:focus-visible,
-.body:focus-visible {
+.body:focus-visible,
+.delete:focus-visible {
   outline: 2px solid var(--oc-role-primary);
   outline-offset: 2px;
 }

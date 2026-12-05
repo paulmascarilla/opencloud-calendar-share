@@ -60,7 +60,8 @@ Task lists are CalDAV collections of tasks (`VTODO`), like the *Tasks* list Open
   deleted. The × next to a list shared with you removes it from your lists.
 - **Tasks:** the round checkbox completes a task (`STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`) or opens
   it again. Clicking a task opens the editor: title, list, due date (with an optional time), priority (*high* is
-  written as `PRIORITY:1`, *medium* 5, *low* 9) and notes. Overdue tasks show their due date in red.
+  written as `PRIORITY:1`, *medium* 5, *low* 9) and notes. Overdue tasks show their due date in red. The trash icon
+  at the end of a row deletes the task right away (only in lists you can write to).
 - **Order:** *Sort* picks *My order* or *Due date* (remembered per browser). In *My order*, drag a task by its handle
   (or focus the handle and press ↑ / ↓) to move it in its list, e.g. in the order of the shop's aisles. The order is
   stored as `X-APPLE-SORT-ORDER`, as Apple Reminders and Tasks.org do, so it is the same in those apps; tasks never
