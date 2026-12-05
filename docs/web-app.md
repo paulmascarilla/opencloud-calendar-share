@@ -1,11 +1,11 @@
 # Calendar app (OpenCloud Web extension)
 
-`web-extension/` is an OpenCloud Web app: **Calendar** in the app menu, at `/calendar`, and **Tasks**, at
-`/calendar/tasks`. It follows OpenCloud's
+`web-extension/` is an OpenCloud Web app: **Calendar** in the app menu, at `/calendar/events`
+(`/calendar` leads there), and **Tasks**, at `/calendar/tasks`. It follows OpenCloud's
 language and light / dark theme. It uses the design system's components and color roles (`--oc-role-*`), and the
 styling is in `src/calendar.css`.
 
-## Calendar (`/calendar`)
+## Calendar (`/calendar/events`)
 
 - **Layout:** title and search; filter tabs (*All events / My calendars / Shared with me / Invitations*, with a
   badge counting every invitation awaiting an answer, the same list as the bell); then a card with a date badge, the month and range, ← Today →, a view
