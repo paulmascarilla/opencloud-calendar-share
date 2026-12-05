@@ -2,6 +2,7 @@ import '@opencloud-eu/extension-sdk/tailwind.css'
 import {
   AppMenuItemExtension,
   ApplicationInformation,
+  ClassicApplicationScript,
   CustomComponentExtension,
   defineWebApplication,
   useUserStore
@@ -34,10 +35,19 @@ export default defineWebApplication({
     // Runs at OpenCloud Web startup: invitations are noticed whatever app is open.
     startInvitationsFeed()
 
-    const routes = [
+    const routes: Extract<ClassicApplicationScript['routes'], unknown[]> = [
       {
-        name: `${applicationId}-main`,
+        // The app's address (/calendar): bookmarks and the app launcher land on the calendar (the query, such as
+        // ?date=, is kept)
         path: '/',
+        redirect: { name: `${applicationId}-main` },
+        meta: { authContext: 'user' }
+      },
+      {
+        // Not at /calendar itself: OpenCloud highlights every app menu entry whose path starts the current one, so
+        // the calendar's entry would be highlighted on /calendar/tasks too.
+        name: `${applicationId}-main`,
+        path: '/events',
         component: CalendarView,
         meta: { authContext: 'user', title: $gettext('Calendar'), patchCleanPath: true }
       },
@@ -87,7 +97,7 @@ export default defineWebApplication({
           label: () => 'WebCalendar',
           icon: appIcon,
           color: appIconColor,
-          path: urlJoin(applicationId)
+          path: urlJoin(applicationId, 'events')
         },
         {
           id: `app.${applicationId}.tasksMenuItem`,
