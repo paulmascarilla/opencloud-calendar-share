@@ -117,6 +117,12 @@ await alice.locator('.oc-modal').getByRole('button', { name: 'Delete' }).click()
 await alice.waitForTimeout(1500)
 check('completed tasks are deleted', JSON.stringify(await stored('alice')) === JSON.stringify(['Bread']))
 
+// alice deletes Bread with the trash icon of its row
+await alice.getByRole('radio', { name: 'All' }).click()
+await card(alice, 'Groceries').getByRole('button', { name: 'Delete Bread' }).click()
+await alice.waitForTimeout(1500)
+check('the trash icon deletes the task', JSON.stringify(await stored('alice')) === JSON.stringify([]))
+
 // the default task list cannot be deleted
 await alice.getByRole('button', { name: 'Settings of Tasks', exact: true }).click()
 await alice.waitForSelector('#calendar-settings-name')

@@ -387,6 +387,7 @@
     "My order": "Mon ordre",
     "Move %{title}": "Déplacer « %{title} »",
     "Drag to move, or use the arrow keys": "Faites glisser pour déplacer, ou utilisez les flèches du clavier",
-    "Could not move the task": "Impossible de déplacer la tâche"
+    "Could not move the task": "Impossible de déplacer la tâche",
+    "Delete %{title}": "Supprimer « %{title} »"
   }
 }

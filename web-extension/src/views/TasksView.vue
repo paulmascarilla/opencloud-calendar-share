@@ -117,6 +117,7 @@
             :dragging="drag?.href === todo.href"
             @toggle="(done) => setDone(todo, done)"
             @open="openTodo(todo)"
+            @delete="deleteTodo(todo)"
             @drag-start="(event) => startDrag(group.list, todo, event)"
             @move-by="(delta) => moveBy(group.list, todo, delta)"
           />
@@ -389,6 +390,22 @@ async function setDone(todo: TodoItem, done: boolean) {
   } catch (error) {
     replaceTodo(todo, todo)
     reportError(error, $gettext('Could not update the task'), todo.listHref)
+  } finally {
+    const next = new Set(pending.value)
+    next.delete(todo.href)
+    pending.value = next
+  }
+  await reload(todo.listHref).catch(() => {})
+}
+
+async function deleteTodo(todo: TodoItem) {
+  if (pending.value.has(todo.href)) return
+  pending.value = new Set(pending.value).add(todo.href)
+  try {
+    await caldav.deleteEvent(todo.href, todo.etag)
+    showMessage({ title: $gettext('Task deleted') })
+  } catch (error) {
+    reportError(error, $gettext('Could not delete the task'), todo.listHref)
   } finally {
     const next = new Set(pending.value)
     next.delete(todo.href)
