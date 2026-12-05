@@ -9,7 +9,7 @@ import {
   updatedEventIcs,
   withoutOccurrenceIcs
 } from '../ical'
-import { completedTodoIcs, newTodoIcs, parseTodo, TodoDraft, TodoItem, updatedTodoIcs } from '../todo'
+import { completedTodoIcs, newTodoIcs, parseTodo, sortOrderTodoIcs, TodoDraft, TodoItem, updatedTodoIcs } from '../todo'
 
 export type { EventDraft, EventInstance, TodoDraft, TodoItem }
 
@@ -305,6 +305,10 @@ export function useCaldav() {
     return rewriteTodo(todo.href, (ics) => completedTodoIcs(ics, done))
   }
 
+  function setTodoSortOrder(todo: TodoItem, sortOrder: number) {
+    return rewriteTodo(todo.href, (ics) => sortOrderTodoIcs(ics, sortOrder))
+  }
+
   return {
     listCalendars,
     createCalendar,
@@ -319,7 +323,8 @@ export function useCaldav() {
     fetchTodos,
     createTodo,
     updateTodo,
-    setTodoDone
+    setTodoDone,
+    setTodoSortOrder
   }
 }
 

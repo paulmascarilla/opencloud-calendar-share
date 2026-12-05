@@ -22,6 +22,8 @@ export interface TodoItem {
   recurring: boolean
   /** ISO date-time (UTC) of creation, when known */
   createdAt: string | null
+  /** Place in the list chosen by the user (X-APPLE-SORT-ORDER, lowest first), null if never moved */
+  sortOrder: number | null
 }
 
 export interface TodoDraft {
@@ -46,6 +48,7 @@ export function parseTodo(ics: string, href: string, etag: string, listHref: str
   const due = vtodo.getFirstPropertyValue('due') as ICAL.Time | null
   const completed = vtodo.getFirstPropertyValue('completed') as ICAL.Time | null
   const created = vtodo.getFirstPropertyValue('created') as ICAL.Time | null
+  const sortOrder = parseInt(text(vtodo, 'x-apple-sort-order'), 10)
   return {
     href,
     etag,
@@ -58,7 +61,8 @@ export function parseTodo(ics: string, href: string, etag: string, listHref: str
     completedAt: completed ? completed.toJSDate().toISOString() : null,
     priority: priorityOf(Number(vtodo.getFirstPropertyValue('priority') ?? 0)),
     recurring: vtodo.hasProperty('rrule') || vtodo.hasProperty('rdate'),
-    createdAt: created ? created.toJSDate().toISOString() : null
+    createdAt: created ? created.toJSDate().toISOString() : null,
+    sortOrder: Number.isFinite(sortOrder) ? sortOrder : null
   }
 }
 
@@ -111,6 +115,11 @@ export function completedTodoIcs(ics: string, done: boolean) {
       vtodo.removeAllProperties('percent-complete')
     }
   })
+}
+
+/** Gives the task its place in the list (X-APPLE-SORT-ORDER, as Apple Reminders and Tasks.org do). */
+export function sortOrderTodoIcs(ics: string, sortOrder: number) {
+  return edit(ics, (vtodo) => vtodo.updatePropertyWithValue('x-apple-sort-order', String(sortOrder)))
 }
 
 /** Changes the master VTODO, then stamps it as modified. */
@@ -209,13 +218,31 @@ export function dueDate(due: string) {
 
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2, none: 3 }
 
+/** 2001-01-01T00:00:00Z, the epoch of Apple's sort order */
+const APPLE_EPOCH_MS = 978_307_200_000
+
 /**
- * Open tasks first: the earliest due date, then those without one; by priority, then the oldest first.
- * Completed tasks after them, the most recently completed first.
+ * Where the task stands in its list's own order. A task never moved stands at its creation time, in seconds since
+ * 2001 as Apple Reminders writes it: new tasks come last, after the ones moved by hand.
  */
-export function compareTodos(a: TodoItem, b: TodoItem) {
+export function placeOf(todo: TodoItem) {
+  if (todo.sortOrder !== null) return todo.sortOrder
+  return todo.createdAt ? Math.floor((new Date(todo.createdAt).getTime() - APPLE_EPOCH_MS) / 1000) : 0
+}
+
+/** How open tasks are sorted: the user's own order, or by due date */
+export type SortMode = 'manual' | 'due'
+
+/**
+ * Completed tasks after the open ones, the most recently completed first. Open tasks in the user's order
+ * (``manual``), or (``due``) the earliest due date first, then those without one, by priority, the oldest first.
+ */
+export function compareTodos(a: TodoItem, b: TodoItem, mode: SortMode = 'due') {
   if (a.done !== b.done) return a.done ? 1 : -1
   if (a.done) return (b.completedAt ?? '').localeCompare(a.completedAt ?? '')
+  if (mode === 'manual') {
+    return placeOf(a) - placeOf(b) || (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.title.localeCompare(b.title)
+  }
   if (a.due !== b.due) {
     if (!a.due) return 1
     if (!b.due) return -1
@@ -224,4 +251,25 @@ export function compareTodos(a: TodoItem, b: TodoItem) {
   const priority = PRIORITY_RANK[a.priority ?? 'none'] - PRIORITY_RANK[b.priority ?? 'none']
   if (priority) return priority
   return (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.title.localeCompare(b.title)
+}
+
+/**
+ * The writes that give ``ordered`` (a list's open tasks, in the order the user wants) that order, after the task at
+ * ``moved`` was put there. Usually only the moved task changes, placed between its neighbours; when they leave no
+ * room, the whole list is numbered again (only the tasks whose place changes are written).
+ */
+export function reorder(ordered: TodoItem[], moved: number): { todo: TodoItem; sortOrder: number }[] {
+  const todo = ordered[moved]
+  const before = moved > 0 ? placeOf(ordered[moved - 1]) : null
+  const after = moved < ordered.length - 1 ? placeOf(ordered[moved + 1]) : null
+  let place: number | null = null
+  if (before === null && after !== null) place = after - 1
+  else if (after === null && before !== null) place = before + 1
+  else if (before !== null && after !== null && after - before >= 2) place = Math.floor((before + after) / 2)
+  else if (before === null && after === null) return []
+  if (place !== null) return [{ todo, sortOrder: place }]
+  const start = Math.min(placeOf(ordered[0]), 0)
+  return ordered
+    .map((t, i) => ({ todo: t, sortOrder: start + i }))
+    .filter(({ todo: t, sortOrder }) => t.sortOrder !== sortOrder)
 }
