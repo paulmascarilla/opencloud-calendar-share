@@ -1,7 +1,7 @@
 <template>
   <oc-modal
     v-if="!confirmingDelete"
-    :title="$gettext('Calendar settings')"
+    :title="tasks ? $gettext('Task list settings') : $gettext('Calendar settings')"
     :button-confirm-text="$gettext('Save')"
     :button-confirm-disabled="!name.trim() || !changed || busy"
     :is-loading="busy"
@@ -28,11 +28,11 @@
             appearance="raw"
             class="ext:text-role-error"
             :disabled="busy || isDefault"
-            :title="isDefault ? $gettext('Your default calendar cannot be deleted') : undefined"
+            :title="isDefault ? defaultText : undefined"
             @click="confirmingDelete = true"
           >
             <oc-icon name="delete-bin" size="small" />
-            {{ $gettext('Delete calendar') }}
+            {{ deleteText }}
           </oc-button>
         </div>
         <button type="submit" hidden />
@@ -93,7 +93,7 @@
         </oc-button>
         <oc-button appearance="filled" class="danger" :disabled="busy" @click="remove">
           <oc-spinner v-if="busy" size="small" />
-          {{ $gettext('Delete calendar') }}
+          {{ deleteText }}
         </oc-button>
       </div>
     </template>
@@ -105,12 +105,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useMessages } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
 import { apiErrorMessage, useCalshare } from '../composables/useCalshare'
-import { CalendarSource, useCaldav } from '../composables/useCaldav'
+import { CalendarSource, Component, useCaldav } from '../composables/useCaldav'
 import { PALETTE, PALETTE_HEX, PaletteColor } from '../palette'
 import { useUserDirectory } from '../composables/useUserDirectory'
 import ColorPicker from './ColorPicker.vue'
 
-const props = defineProps<{ calendar: CalendarSource }>()
+const props = withDefaults(defineProps<{ calendar: CalendarSource; component?: Component }>(), {
+  component: 'VEVENT'
+})
 const emit = defineEmits<{ (e: 'saved' | 'deleted' | 'close'): void }>()
 const { $gettext, $ngettext } = useGettext()
 const { showMessage, showErrorMessage } = useMessages()
@@ -133,7 +135,15 @@ const receivedCount = ref(0)
 const busy = ref(false)
 const confirmingDelete = ref(false)
 
-const isDefault = computed(() => props.calendar.id === 'def-calendar')
+const tasks = computed(() => props.component === 'VTODO')
+// OpenCloud provisions def-calendar and def-tasks again: calshare refuses to delete them.
+const isDefault = computed(() => props.calendar.id === (tasks.value ? 'def-tasks' : 'def-calendar'))
+const deleteText = computed(() => (tasks.value ? $gettext('Delete task list') : $gettext('Delete calendar')))
+const defaultText = computed(() =>
+  tasks.value
+    ? $gettext('Your default task list cannot be deleted')
+    : $gettext('Your default calendar cannot be deleted')
+)
 const changed = computed(() => name.value.trim() !== props.calendar.name || color.value !== initialColor)
 
 onMounted(async () => {
@@ -141,7 +151,8 @@ onMounted(async () => {
   const [shares, events, invitations] = await Promise.allSettled([
     calshare.listOutgoing(),
     caldav.countEvents(props.calendar.href),
-    calshare.listInvitations()
+    // Task lists hold no invitations.
+    tasks.value ? Promise.reject(new Error('no invitations')) : calshare.listInvitations()
   ])
   if (shares.status === 'fulfilled') {
     sharedWith.value = shares.value
@@ -158,6 +169,16 @@ onMounted(async () => {
 })
 
 const eventsText = computed(() => {
+  if (tasks.value) {
+    if (eventCount.value === 0) return $gettext('It has no tasks.')
+    if (eventCount.value === null) return $gettext('Its tasks are deleted, here and in your CalDAV apps.')
+    return $ngettext(
+      'Its %{n} task is deleted, here and in your CalDAV apps.',
+      'Its %{n} tasks are deleted, here and in your CalDAV apps.',
+      eventCount.value,
+      { n: String(eventCount.value) }
+    )
+  }
   if (eventCount.value === 0) return $gettext('It has no events.')
   if (eventCount.value === null) return $gettext('Its events are deleted, here and in your CalDAV apps.')
   return $ngettext(
@@ -189,11 +210,15 @@ async function save() {
       ...(name.value.trim() !== props.calendar.name ? { displayName: name.value.trim() } : {}),
       ...(color.value && color.value !== initialColor ? { color: PALETTE_HEX[color.value as PaletteColor] } : {})
     })
-    showMessage({ title: $gettext('Calendar “%{name}” saved', { name: name.value.trim() }) })
+    showMessage({
+      title: tasks.value
+        ? $gettext('Task list “%{name}” saved', { name: name.value.trim() })
+        : $gettext('Calendar “%{name}” saved', { name: name.value.trim() })
+    })
     emit('saved')
   } catch (error) {
     showErrorMessage({
-      title: $gettext('Could not save the calendar'),
+      title: tasks.value ? $gettext('Could not save the task list') : $gettext('Could not save the calendar'),
       desc: apiErrorMessage(error),
       errors: [error as Error]
     })
@@ -207,11 +232,15 @@ async function remove() {
   busy.value = true
   try {
     await calshare.deleteCalendar(props.calendar.id)
-    showMessage({ title: $gettext('Calendar “%{name}” deleted', { name: props.calendar.name }) })
+    showMessage({
+      title: tasks.value
+        ? $gettext('Task list “%{name}” deleted', { name: props.calendar.name })
+        : $gettext('Calendar “%{name}” deleted', { name: props.calendar.name })
+    })
     emit('deleted')
   } catch (error) {
     showErrorMessage({
-      title: $gettext('Could not delete the calendar'),
+      title: tasks.value ? $gettext('Could not delete the task list') : $gettext('Could not delete the calendar'),
       desc: apiErrorMessage(error),
       errors: [error as Error]
     })
