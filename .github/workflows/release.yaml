@@ -104,6 +104,7 @@ jobs:
         run: |
           sed -e "s#ghcr.io/paulmascarilla/opencloud-calendar-share#ghcr.io/${OWNER}/opencloud-calendar-share#" \
               -e "s/CALENDAR_VERSION:-[^}]*}/CALENDAR_VERSION:-${VERSION}}/" deploy/compose/calendar.yml > dist/calendar.yml
+          cp deploy/compose/proxy.yaml dist/proxy.yaml
       - name: Release notes (changelog since the previous tag)
         run: |
           prev=$(.github/scripts/changelog.sh previous-tag "${GITHUB_REF_NAME}^")
@@ -118,7 +119,7 @@ jobs:
           Images: \`ghcr.io/${OWNER}/opencloud-calendar-share/calshare:${VERSION}\`,
           \`ghcr.io/${OWNER}/opencloud-calendar-share/web:${VERSION}\`.
           The web extension zip unpacks to \`calendar/\` for OpenCloud's apps directory (WEB_ASSET_APPS_PATH).
-          \`calendar.yml\` is the overlay for [opencloud-compose](https://github.com/opencloud-eu/opencloud-compose)
+          \`calendar.yml\` (with \`proxy.yaml\`) is the overlay for [opencloud-compose](https://github.com/opencloud-eu/opencloud-compose)
           (see docs/installation.md#docker-compose).
           EOF
       - uses: softprops/action-gh-release@v2
@@ -128,3 +129,4 @@ jobs:
             dist/opencloud-calendar-share-${{ env.VERSION }}.tgz
             dist/calendar-${{ env.VERSION }}.zip
             dist/calendar.yml
+            dist/proxy.yaml

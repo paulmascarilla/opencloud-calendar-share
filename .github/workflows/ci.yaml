@@ -70,5 +70,12 @@ jobs:
       - name: Validate the overlay on top of opencloud-compose
         run: |
           git clone -q --depth 1 https://github.com/opencloud-eu/opencloud-compose /tmp/oc
-          mkdir /tmp/oc/calendar && cp deploy/compose/calendar.yml /tmp/oc/calendar/
-          cd /tmp/oc && CALENDAR_PROXY_SECRET=ci docker compose -f docker-compose.yml -f calendar/calendar.yml config -q
+          mkdir /tmp/oc/calendar && cp deploy/compose/calendar.yml deploy/compose/proxy.yaml /tmp/oc/calendar/
+          cd /tmp/oc && export CALENDAR_PROXY_SECRET=ci
+          docker compose -f docker-compose.yml -f calendar/calendar.yml config -q
+          # with yjs/yjs.yml (in opencloud-compose's default COMPOSE_FILE): exactly one mount on proxy.yaml, ours
+          docker compose -f docker-compose.yml -f yjs/yjs.yml -f calendar/calendar.yml config --format json \
+            | jq -e '[.services.opencloud.volumes[] | select(.target == "/etc/opencloud/proxy.yaml")]
+                     | length == 1 and (.[0].source | endswith("/calendar/proxy.yaml"))'
+          docker compose -f docker-compose.yml -f yjs/yjs.yml -f calendar/calendar.yml config --format json \
+            | jq -e '[.services.opencloud.configs // [] | .[] | select(.target == "/etc/opencloud/proxy.yaml")] | length == 0'
