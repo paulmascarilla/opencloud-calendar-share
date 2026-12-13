@@ -2,6 +2,7 @@ import '@opencloud-eu/extension-sdk/tailwind.css'
 import {
   AppMenuItemExtension,
   ApplicationInformation,
+  ClassicApplicationScript,
   CustomComponentExtension,
   defineWebApplication,
   useUserStore
@@ -12,6 +13,7 @@ import { useGettext } from 'vue3-gettext'
 import translations from '../l10n/translations.json'
 import CalendarView from './views/CalendarView.vue'
 import CalendarSharing from './views/CalendarSharing.vue'
+import TasksView from './views/TasksView.vue'
 import RespondView from './views/RespondView.vue'
 import InvitationsBell from './components/InvitationsBell.vue'
 import { startInvitationsFeed } from './invitationsFeed'
@@ -33,10 +35,19 @@ export default defineWebApplication({
     // Runs at OpenCloud Web startup: invitations are noticed whatever app is open.
     startInvitationsFeed()
 
-    const routes = [
+    const routes: Extract<ClassicApplicationScript['routes'], unknown[]> = [
       {
-        name: `${applicationId}-main`,
+        // The app's address (/calendar): bookmarks and the app launcher land on the calendar (the query, such as
+        // ?date=, is kept)
         path: '/',
+        redirect: { name: `${applicationId}-main` },
+        meta: { authContext: 'user' }
+      },
+      {
+        // Not at /calendar itself: OpenCloud highlights every app menu entry whose path starts the current one, so
+        // the calendar's entry would be highlighted on /calendar/tasks too.
+        name: `${applicationId}-main`,
+        path: '/events',
         component: CalendarView,
         meta: { authContext: 'user', title: $gettext('Calendar'), patchCleanPath: true }
       },
@@ -46,6 +57,13 @@ export default defineWebApplication({
         path: '/respond',
         component: RespondView,
         meta: { authContext: 'user', title: $gettext('Invitation'), patchCleanPath: true }
+      },
+      {
+        // Task lists (VTODO collections), with their own entry in the app menu
+        name: `${applicationId}-tasks`,
+        path: '/tasks',
+        component: TasksView,
+        meta: { authContext: 'user', title: $gettext('Tasks'), patchCleanPath: true }
       },
       {
         name: `${applicationId}-sharing`,
@@ -79,7 +97,16 @@ export default defineWebApplication({
           label: () => 'WebCalendar',
           icon: appIcon,
           color: appIconColor,
-          path: urlJoin(applicationId)
+          path: urlJoin(applicationId, 'events')
+        },
+        {
+          id: `app.${applicationId}.tasksMenuItem`,
+          type: 'appMenuItem',
+          label: () => $gettext('Tasks'),
+          // OpenCloud's own icon, <base>icons/task-fill.svg
+          icon: 'task',
+          color: appIconColor,
+          path: urlJoin(applicationId, 'tasks')
         }
       ]
     })

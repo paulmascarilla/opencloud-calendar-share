@@ -1,6 +1,6 @@
 <template>
   <oc-modal
-    :title="$gettext('New calendar')"
+    :title="component === 'VTODO' ? $gettext('New task list') : $gettext('New calendar')"
     :button-confirm-text="$gettext('Create')"
     :button-confirm-disabled="!name.trim() || saving"
     :is-loading="saving"
@@ -25,10 +25,11 @@
 import { ref } from 'vue'
 import { useMessages } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
-import { useCaldav } from '../composables/useCaldav'
+import { Component, useCaldav } from '../composables/useCaldav'
 import { PALETTE_HEX, PaletteColor } from '../palette'
 import ColorPicker from './ColorPicker.vue'
 
+const props = withDefaults(defineProps<{ component?: Component }>(), { component: 'VEVENT' })
 const emit = defineEmits<{ (e: 'created', href: string): void; (e: 'close'): void }>()
 const { $gettext } = useGettext()
 const { showMessage, showErrorMessage } = useMessages()
@@ -42,11 +43,23 @@ async function create() {
   if (!name.value.trim() || saving.value) return
   saving.value = true
   try {
-    const href = await caldav.createCalendar(name.value.trim(), PALETTE_HEX[(color.value ?? 'royalblue') as PaletteColor])
-    showMessage({ title: $gettext('Calendar “%{name}” created', { name: name.value.trim() }) })
+    const href = await caldav.createCalendar(
+      name.value.trim(),
+      PALETTE_HEX[(color.value ?? 'royalblue') as PaletteColor],
+      props.component
+    )
+    showMessage({
+      title:
+        props.component === 'VTODO'
+          ? $gettext('Task list “%{name}” created', { name: name.value.trim() })
+          : $gettext('Calendar “%{name}” created', { name: name.value.trim() })
+    })
     emit('created', href)
   } catch (error) {
-    showErrorMessage({ title: $gettext('Could not create the calendar'), errors: [error as Error] })
+    showErrorMessage({
+      title: props.component === 'VTODO' ? $gettext('Could not create the task list') : $gettext('Could not create the calendar'),
+      errors: [error as Error]
+    })
   } finally {
     saving.value = false
   }
