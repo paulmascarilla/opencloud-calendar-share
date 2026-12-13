@@ -279,6 +279,13 @@ func event(uid, summary, start, end string, extra ...string) string {
 	return strings.Join(append(lines, "END:VEVENT"), "\r\n")
 }
 
+// soon is an iCalendar UTC time days from today at hour:00, for events that must still be
+// upcoming when the tests run (the pending list leaves out past one-off events).
+func soon(days, hour int) string {
+	day := time.Now().UTC().Truncate(24 * time.Hour)
+	return day.AddDate(0, 0, days).Add(time.Duration(hour) * time.Hour).Format("20060102T150405Z")
+}
+
 // --- scenarios ----------------------------------------------------------------
 
 func sharingScenario(s *sc) {

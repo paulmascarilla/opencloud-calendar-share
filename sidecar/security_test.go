@@ -98,14 +98,16 @@ func TestOrganizerSpoofing(t *testing.T) {
 	s.dav("carol", "PROPFIND", home("carol"), "")
 	s.dav("admin", "PROPFIND", home("admin"), "")
 
+	// upcoming, so that the pending list below still shows it
+	start, end := soon(3, 9), soon(3, 10)
 	// bob claims, in his own calendar, that alice invites carol (Thunderbird style and pre-tagged)
-	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-1.ics"), ics(event("spoof-1", "Urgent", "20261120T090000Z", "20261120T100000Z",
+	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-1.ics"), ics(event("spoof-1", "Urgent", start, end,
 		"ORGANIZER;CN=alice:mailto:alice@example.org", "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:carol@example.org")))
-	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-2.ics"), ics(event("spoof-2", "Urgent", "20261120T090000Z", "20261120T100000Z",
+	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-2.ics"), ics(event("spoof-2", "Urgent", start, end,
 		"ORGANIZER;CN=alice;X-OC-USERID="+aliceID+":urn:uuid:"+aliceID,
 		"ATTENDEE;PARTSTAT=NEEDS-ACTION;X-OC-USERID="+carolID+":urn:uuid:"+carolID)))
 	// bob organizes himself but pretends to be "alice" in the CN
-	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-3.ics"), ics(event("spoof-3", "Urgent", "20261120T090000Z", "20261120T100000Z",
+	s.dav("bob", "PUT", cal("bob", "def-calendar", "spoof-3.ics"), ics(event("spoof-3", "Urgent", start, end,
 		"ORGANIZER;CN=alice;X-OC-USERID="+bobID+":urn:uuid:"+bobID,
 		"ATTENDEE;PARTSTAT=NEEDS-ACTION;X-OC-USERID="+adminID+":urn:uuid:"+adminID)))
 	s.settle()
