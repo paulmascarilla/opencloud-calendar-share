@@ -2,8 +2,9 @@
 # opencloud-calendar-share for opencloud-compose (https://github.com/opencloud-eu/opencloud-compose):
 # Radicale (CalDAV/CardDAV) + the calshare sidecar, the proxy routes and the "calendar" web extension.
 #
-# Use it INSTEAD of radicale/radicale.yml (same data volume, so existing calendars are kept):
-#   COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:calendar/calendar.yml
+# Use it INSTEAD of radicale/radicale.yml (same data volume, so existing calendars are kept), with proxy.yaml
+# from the same release next to it (calendar/proxy.yaml):
+#   COMPOSE_FILE=docker-compose.yml:yjs/yjs.yml:traefik/opencloud.yml:calendar/calendar.yml
 #   CALENDAR_PROXY_SECRET=<openssl rand -hex 32>
 # See docs/installation.md#docker-compose. Needs Docker Compose 2.23.1+ (inline configs).
 services:
@@ -13,13 +14,21 @@ services:
         condition: service_completed_successfully
     networks:
       calendar-net:
+    environment:
+      # read by calendar/proxy.yaml (OpenCloud expands ${...} in its config files)
+      CALENDAR_PROXY_SECRET: ${CALENDAR_PROXY_SECRET:?set CALENDAR_PROXY_SECRET in .env (openssl rand -hex 32)}
     volumes:
       # a sub-folder of the apps directory: other extensions are left alone
       - calendar-web:/var/lib/opencloud/web/assets/apps/calendar:ro
-    configs:
-      # replaces config/opencloud/proxy.yaml: add your own routes to calendar-proxy below
-      - source: calendar-proxy
+      # Replaces the config/opencloud/proxy.yaml mount of yjs/yjs.yml (Compose merges volumes by target). A bind
+      # mount, not an inline config: Compose copies those into the container, which fails on a mount point
+      # ("RemoveAll etc/opencloud/proxy.yaml: device or resource busy").
+      - type: bind
+        source: ./calendar/proxy.yaml
         target: /etc/opencloud/proxy.yaml
+        read_only: true
+        bind:
+          create_host_path: false
 
   radicale:
     image: ${RADICALE_DOCKER_IMAGE:-opencloudeu/radicale}:${RADICALE_DOCKER_TAG:-v3.8.1}
@@ -88,44 +97,6 @@ services:
     restart: "no"
 
 configs:
-  # proxy.yaml for OpenCloud: routes CalDAV/CardDAV to Radicale (through calshare's gate) and
-  # /calshare/ to the sidecar. The OpenCloud proxy authenticates the user, passes their id in
-  # X-Remote-User and adds the secret calshare checks.
-  calendar-proxy:
-    content: |
-      additional_policies:
-        - name: default
-          routes:
-            # same as opencloud-compose's config/opencloud/proxy.yaml (yjs/yjs.yml)
-            - endpoint: /yjs
-              backend: http://yjs:1234
-              unprotected: true
-            - endpoint: /caldav/
-              backend: http://calshare:5233
-              remote_user_header: X-Remote-User
-              skip_x_access_token: true
-              additional_headers: { X-Script-Name: /caldav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
-            - endpoint: /.well-known/caldav
-              backend: http://calshare:5233
-              remote_user_header: X-Remote-User
-              skip_x_access_token: true
-              additional_headers: { X-Script-Name: /caldav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
-            - endpoint: /carddav/
-              backend: http://calshare:5233
-              remote_user_header: X-Remote-User
-              skip_x_access_token: true
-              additional_headers: { X-Script-Name: /carddav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
-            - endpoint: /.well-known/carddav
-              backend: http://calshare:5233
-              remote_user_header: X-Remote-User
-              skip_x_access_token: true
-              additional_headers: { X-Script-Name: /carddav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
-            - endpoint: /calshare/
-              backend: http://calshare:8080
-              remote_user_header: X-Remote-User
-              skip_x_access_token: true
-              additional_headers: { X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
-
   calendar-radicale:
     content: |
       [server]

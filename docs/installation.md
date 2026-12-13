@@ -18,10 +18,10 @@ opencloud-compose. It **replaces** `radicale/radicale.yml`: it uses the same dat
 
 ```sh
 cd opencloud-compose
-mkdir -p calendar && curl -fsSL -o calendar/calendar.yml \
-  https://github.com/paulmascarilla/opencloud-calendar-share/releases/latest/download/calendar.yml
-# in .env: add calendar/calendar.yml to COMPOSE_FILE (and remove radicale/radicale.yml), e.g.
-#   COMPOSE_FILE=docker-compose.yml:traefik/opencloud.yml:calendar/calendar.yml
+mkdir -p calendar && for f in calendar.yml proxy.yaml; do curl -fsSL -o calendar/$f \
+  https://github.com/paulmascarilla/opencloud-calendar-share/releases/latest/download/$f; done
+# in .env: add calendar/calendar.yml to COMPOSE_FILE, last (and remove radicale/radicale.yml), e.g.
+#   COMPOSE_FILE=docker-compose.yml:yjs/yjs.yml:traefik/opencloud.yml:calendar/calendar.yml
 echo "CALENDAR_PROXY_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d
 ```
@@ -41,15 +41,19 @@ Then open **Calendar** in OpenCloud's app menu. CalDAV clients use `https://<OC_
 
 The public URL of invitation links is built from `OC_DOMAIN` (and `TRAEFIK_PORT_HTTPS`), like OpenCloud's own.
 
-- **Proxy routes.** The overlay mounts its own `/etc/opencloud/proxy.yaml` (the `calendar-proxy` config at the end
-  of the file), in place of `config/opencloud/proxy.yaml`. It keeps that file's `/yjs` route. Add any other
-  route of yours there.
+- **Proxy routes.** The overlay mounts `calendar/proxy.yaml` as `/etc/opencloud/proxy.yaml`, in place of
+  `config/opencloud/proxy.yaml` (the mount of `yjs/yjs.yml` or `radicale/radicale.yml`). It keeps that file's
+  `/yjs` route. Add any other route of yours there. It works with the default Docker volumes and with
+  `OC_CONFIG_DIR` (OpenCloud's config in a host directory) alike.
 - **Isolation.** Radicale and calshare share one network namespace, like the containers of a pod: Radicale only
   listens on `127.0.0.1`. They are only attached to the internal network `calendar-net`, together with
   OpenCloud. This replaces the Kubernetes NetworkPolicy.
 - **Podman.** Use a log driver podman knows (`LOG_DRIVER=k8s-file`). When Radicale must be recreated (new
   `RADICALE_DOCKER_TAG`), run `docker compose down` first: podman refuses to recreate a container that calshare
   shares the network of.
+- **Upgrading from 0.5.x or earlier.** Download `proxy.yaml` too (see above), and move any route you added to the
+  `calendar-proxy` config of `calendar.yml` into it. Before, the overlay failed with
+  `RemoveAll etc/opencloud/proxy.yaml: device or resource busy` when `yjs/yjs.yml` was in `COMPOSE_FILE`.
 - **Uninstall.** Remove `calendar/calendar.yml` from `COMPOSE_FILE` and put `radicale/radicale.yml` back (or
   nothing), then `docker compose up -d --remove-orphans`. The `radicale-data` volume is kept.
 

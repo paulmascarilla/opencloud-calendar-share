@@ -25,7 +25,7 @@ Calendars for [OpenCloud](https://opencloud.eu), on top of [Radicale](https://ra
 | calshare sidecar (sharing API, invitations agent) | `sidecar/` | `ghcr.io/paulmascarilla/opencloud-calendar-share/calshare` |
 | OpenCloud Web extension "calendar" | `web-extension/` | `ghcr.io/paulmascarilla/opencloud-calendar-share/web`, zip in each release |
 | Helm chart | `charts/opencloud-calendar-share/` | `oci://ghcr.io/paulmascarilla/charts/opencloud-calendar-share` |
-| Docker Compose overlay | `deploy/compose/calendar.yml` | `calendar.yml` in each release |
+| Docker Compose overlay | `deploy/compose/calendar.yml`, `deploy/compose/proxy.yaml` | `calendar.yml` and `proxy.yaml` in each release |
 
 ## Quick start
 
@@ -42,8 +42,8 @@ With [opencloud-compose](https://github.com/opencloud-eu/opencloud-compose), use
 (`calendar.yml` in each release, in place of `radicale/radicale.yml`):
 
 ```sh
-mkdir -p calendar && curl -fsSL -o calendar/calendar.yml \
-  https://github.com/paulmascarilla/opencloud-calendar-share/releases/latest/download/calendar.yml
+mkdir -p calendar && for f in calendar.yml proxy.yaml; do curl -fsSL -o calendar/$f \
+  https://github.com/paulmascarilla/opencloud-calendar-share/releases/latest/download/$f; done
 echo "CALENDAR_PROXY_SECRET=$(openssl rand -hex 32)" >> .env   # and add calendar/calendar.yml to COMPOSE_FILE
 docker compose up -d
 ```

@@ -1,0 +1,37 @@
+# proxy.yaml for OpenCloud, mounted by calendar.yml as /etc/opencloud/proxy.yaml (in place of opencloud-compose's
+# config/opencloud/proxy.yaml): routes CalDAV/CardDAV to Radicale (through calshare's gate) and /calshare/ to the
+# sidecar. The OpenCloud proxy authenticates the user, passes their id in X-Remote-User and adds the secret calshare
+# checks. OpenCloud replaces ${CALENDAR_PROXY_SECRET} with its own environment variable, which calendar.yml sets.
+# Add any other route of yours here.
+additional_policies:
+  - name: default
+    routes:
+      # same as opencloud-compose's config/opencloud/proxy.yaml (yjs/yjs.yml)
+      - endpoint: /yjs
+        backend: http://yjs:1234
+        unprotected: true
+      - endpoint: /caldav/
+        backend: http://calshare:5233
+        remote_user_header: X-Remote-User
+        skip_x_access_token: true
+        additional_headers: { X-Script-Name: /caldav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
+      - endpoint: /.well-known/caldav
+        backend: http://calshare:5233
+        remote_user_header: X-Remote-User
+        skip_x_access_token: true
+        additional_headers: { X-Script-Name: /caldav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
+      - endpoint: /carddav/
+        backend: http://calshare:5233
+        remote_user_header: X-Remote-User
+        skip_x_access_token: true
+        additional_headers: { X-Script-Name: /carddav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
+      - endpoint: /.well-known/carddav
+        backend: http://calshare:5233
+        remote_user_header: X-Remote-User
+        skip_x_access_token: true
+        additional_headers: { X-Script-Name: /carddav, X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }
+      - endpoint: /calshare/
+        backend: http://calshare:8080
+        remote_user_header: X-Remote-User
+        skip_x_access_token: true
+        additional_headers: { X-Calshare-Secret: "${CALENDAR_PROXY_SECRET}" }

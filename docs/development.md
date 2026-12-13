@@ -39,7 +39,7 @@ The end-to-end scripts below run against a live OpenCloud. Prerequisites:
   `opencloud auth-app create --user-name=<user> --expiration=3h` (or their passwords, with
   `PROXY_ENABLE_BASIC_AUTH=true`).
 
-To test the Compose overlay: clone opencloud-compose, copy `deploy/compose/calendar.yml` to `calendar/`, and in
+To test the Compose overlay: clone opencloud-compose, copy `deploy/compose/calendar.yml` and `proxy.yaml` to `calendar/`, and in
 `.env` set `COMPOSE_FILE=docker-compose.yml:calendar/calendar.yml:custom/test.yml`, `CALENDAR_PROXY_SECRET`,
 `PROXY_ENABLE_BASIC_AUTH=true`, `INITIAL_ADMIN_PASSWORD` and `CALENDAR_VERSION` (a local image tag). In
 `custom/test.yml`, publish OpenCloud's port: `ports: ["127.0.0.1:9400:9200"]` with `PROXY_HTTP_ADDR: 0.0.0.0:9200`.

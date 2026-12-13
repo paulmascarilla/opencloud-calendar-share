@@ -48,7 +48,7 @@ Run the checks for the components you touched. CI runs the same ones on every pu
 | `sidecar/` (Go) | `gofmt -l .` prints nothing, `go vet ./...`, `go test -race ./...`, `golangci-lint run` (v2, config in `sidecar/.golangci.yaml`) |
 | `web-extension/` (Vue, TypeScript) | `pnpm install --frozen-lockfile`, `pnpm lint` (ESLint), `pnpm check:types`, `pnpm build` |
 | `charts/opencloud-calendar-share/` | `helm lint charts/opencloud-calendar-share --set opencloud.patch.enabled=true` |
-| `deploy/compose/calendar.yml` | `docker compose config` on top of opencloud-compose (see the `compose` CI job) |
+| `deploy/compose/calendar.yml`, `proxy.yaml` | `docker compose config` on top of opencloud-compose (see the `compose` CI job) |
 | YAML files | `yamllint .` (config in `.yamllint.yaml`; Helm templates are skipped) |
 | Shell scripts | `shellcheck --severity=warning test/*.sh .github/scripts/*.sh` |
 
