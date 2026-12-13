@@ -1,5 +1,6 @@
 import { useClientService, useConfigStore, useUserStore } from '@opencloud-eu/web-pkg'
 import { unref } from 'vue'
+import { ConflictError, HttpError, rewriteObject } from '../dav'
 import {
   EventDraft,
   EventInstance,
@@ -9,8 +10,13 @@ import {
   updatedEventIcs,
   withoutOccurrenceIcs
 } from '../ical'
+import { completedTodoIcs, newTodoIcs, parseTodo, TodoDraft, TodoItem, updatedTodoIcs } from '../todo'
 
-export type { EventDraft, EventInstance }
+export { ConflictError }
+export type { EventDraft, EventInstance, TodoDraft, TodoItem }
+
+/** What a collection holds: events (calendars) or tasks (task lists) */
+export type Component = 'VEVENT' | 'VTODO'
 
 export interface CalendarSource {
   /** Absolute path of the collection, e.g. /caldav/<user>/def-calendar/ */
@@ -23,8 +29,6 @@ export interface CalendarSource {
   /** Changes whenever an event of the calendar changes (CalendarServer getctag) */
   ctag: string
 }
-
-export class ConflictError extends Error {}
 
 const DEFAULT_COLOR = '#3b82f6'
 const CALDAV_NS = 'urn:ietf:params:xml:ns:caldav'
@@ -59,12 +63,13 @@ export function useCaldav() {
       throw new ConflictError('precondition failed')
     }
     if (response.status >= 400) {
-      throw new Error(`${method} ${href}: HTTP ${response.status}`)
+      throw new HttpError(`${method} ${href}: HTTP ${response.status}`, response.status)
     }
     return response
   }
 
-  async function listCalendars(): Promise<CalendarSource[]> {
+  /** The user's calendars (own and shared) that hold ``component``: events by default, or tasks. */
+  async function listCalendars(component: Component = 'VEVENT'): Promise<CalendarSource[]> {
     const home = `/caldav/${unref(userStore.user)?.id}/`
     const { data } = await dav(
       'PROPFIND',
@@ -81,7 +86,8 @@ export function useCaldav() {
       const prop = response.getElementsByTagNameNS(DAV_NS, 'prop')[0]
       if (!prop?.getElementsByTagNameNS(CALDAV_NS, 'calendar').length) continue
       const components = [...prop.getElementsByTagNameNS(CALDAV_NS, 'comp')].map((c) => c.getAttribute('name'))
-      if (components.length && !components.includes('VEVENT')) continue
+      // Without a supported-calendar-component-set, a collection takes every component.
+      if (components.length && !components.includes(component)) continue
       const href = decodeURIComponent(text(response, DAV_NS, 'href'))
       const privileges = [...prop.getElementsByTagNameNS(DAV_NS, 'privilege')].map((p) => p.firstElementChild?.localName)
       const id = href.replace(/\/$/, '').split('/').pop()!
@@ -166,9 +172,9 @@ export function useCaldav() {
     return href
   }
 
-  /** Creates an event calendar in the user's home; returns its href. */
-  async function createCalendar(name: string, color: string) {
-    const id = `cal-${crypto.randomUUID().slice(0, 8)}`
+  /** Creates a calendar (events) or a task list (tasks) in the user's home; returns its href. */
+  async function createCalendar(name: string, color: string, component: Component = 'VEVENT') {
+    const id = `${component === 'VTODO' ? 'tasks' : 'cal'}-${crypto.randomUUID().slice(0, 8)}`
     const href = `/caldav/${unref(userStore.user)?.id}/${id}/`
     await dav(
       'MKCALENDAR',
@@ -178,7 +184,7 @@ export function useCaldav() {
         <D:set><D:prop>
           <D:displayname>${xmlEscape(name)}</D:displayname>
           <I:calendar-color>${xmlEscape(color)}</I:calendar-color>
-          <C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>
+          <C:supported-calendar-component-set><C:comp name="${component}"/></C:supported-calendar-component-set>
         </D:prop></D:set>
       </C:mkcalendar>`
     )
@@ -229,6 +235,57 @@ export function useCaldav() {
     await dav('DELETE', href, undefined, etag ? { 'If-Match': etag } : {})
   }
 
+  /** Every task of a task list, open and completed (a list holds no date range to ask for). */
+  async function fetchTodos(list: CalendarSource): Promise<TodoItem[]> {
+    const { data } = await dav(
+      'REPORT',
+      list.href,
+      `<?xml version="1.0"?>
+      <C:calendar-query xmlns:D="DAV:" xmlns:C="${CALDAV_NS}">
+        <D:prop><D:getetag/><C:calendar-data/></D:prop>
+        <C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"/></C:comp-filter></C:filter>
+      </C:calendar-query>`,
+      { Depth: '1' }
+    )
+    const todos: TodoItem[] = []
+    for (const response of responses(data)) {
+      const ics = text(response, CALDAV_NS, 'calendar-data')
+      if (!ics) continue
+      const href = decodeURIComponent(text(response, DAV_NS, 'href'))
+      try {
+        const todo = parseTodo(ics, href, text(response, DAV_NS, 'getetag'), list.href)
+        if (todo) todos.push(todo)
+      } catch (error) {
+        // One unreadable task must not hide the rest of the list.
+        console.warn(`calendar: skipping ${href}`, error)
+      }
+    }
+    return todos
+  }
+
+  /** Returns the href of the new task. */
+  async function createTodo(draft: TodoDraft) {
+    const uid = crypto.randomUUID()
+    const href = `${draft.listHref}${uid}.ics`
+    await dav('PUT', href, newTodoIcs(draft, uid), {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'If-None-Match': '*'
+    })
+    return href
+  }
+
+  /**
+   * Applies to ``todo`` what changed from ``base`` to ``draft``; returns its href (another one if moved).
+   * Throws ConflictError if one of those fields was changed somewhere else since ``base``.
+   */
+  function updateTodo(todo: TodoItem, draft: TodoDraft, base: TodoDraft) {
+    return rewriteObject(dav, todo.href, (ics) => updatedTodoIcs(ics, draft, base), draft.listHref)
+  }
+
+  function setTodoDone(todo: TodoItem, done: boolean) {
+    return rewriteObject(dav, todo.href, (ics) => completedTodoIcs(ics, done))
+  }
+
   return {
     listCalendars,
     createCalendar,
@@ -239,7 +296,11 @@ export function useCaldav() {
     updateEvent,
     getSeries,
     deleteOccurrence,
-    deleteEvent
+    deleteEvent,
+    fetchTodos,
+    createTodo,
+    updateTodo,
+    setTodoDone
   }
 }
 
