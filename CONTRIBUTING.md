@@ -111,7 +111,8 @@ commit types, which is one more reason to write them carefully. See [Release](do
 ## Security
 
 Do not report vulnerabilities in public issues. Use
-[private vulnerability reporting](https://github.com/paulmascarilla/opencloud-calendar-share/security/advisories/new).
+[private vulnerability reporting](https://github.com/paulmascarilla/opencloud-calendar-share/security/advisories/new),
+as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
